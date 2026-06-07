@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>心动校园 - Galgame</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;}
+html,body{width:100%;height:100%;background:#1a1a2e;overflow:hidden;display:flex;justify-content:center;align-items:center;font-family:'PingFang SC','Microsoft YaHei',sans-serif;}
+#gameWrap{position:relative;width:100%;max-width:480px;aspect-ratio:9/16;background:#16213e;overflow:hidden;}
+
+/* ===== BG ===== */
+#bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:background-image .6s;}
+
+/* ===== Character ===== */
+#charSprite{position:absolute;bottom:180px;left:50%;transform:translateX(-50%);height:55%;aspect-ratio:3/4;background-size:contain;background-repeat:no-repeat;background-position:bottom center;transition:opacity .5s,filter .5s;opacity:1;}
+#charSprite.hidden{opacity:0;}
+
+/* ===== Dialogue Box ===== */
+#dialogBox{position:absolute;bottom:0;left:0;right:0;min-height:180px;background:linear-gradient(180deg,rgba(22,33,62,0.88),rgba(22,33,62,0.97));border-top:2px solid rgba(255,200,100,0.2);padding:16px 20px 20px;z-index:10;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .3s;transform:translateY(0);}
+#dialogBox.hidden{transform:translateY(100%);}
+#speakerName{color:#ffd700;font-size:15px;font-weight:bold;margin-bottom:4px;text-shadow:0 0 10px rgba(255,215,0,0.3);}
+#speakerName.narrator{color:#888;font-style:italic;font-weight:normal;}
+#dialogText{color:#eee;font-size:16px;line-height:1.6;min-height:48px;word-break:break-word;}
+#dialogText .highlight{color:#ffd700;}
+#continueHint{color:rgba(255,255,255,0.3);font-size:12px;text-align:right;margin-top:6px;animation:blink 1.2s infinite;}
+
+/* ===== Choices ===== */
+#choiceArea{position:absolute;bottom:20px;left:20px;right:20px;z-index:15;display:none;flex-direction:column;gap:8px;}
+#choiceArea.show{display:flex;}
+.choice-btn{width:100%;padding:14px 16px;border-radius:12px;border:1.5px solid rgba(255,200,100,0.15);background:rgba(255,255,255,0.06);color:#eee;font-size:15px;text-align:left;cursor:pointer;transition:all .2s;}
+.choice-btn:active{background:rgba(255,200,100,0.15);border-color:rgba(255,200,100,0.4);transform:scale(.98);}
+
+/* ===== Top HUD ===== */
+#topHud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:8px 12px;z-index:20;pointer-events:none;opacity:0;transition:opacity .4s;}
+#topHud.show{opacity:1;}
+.hud-day{color:rgba(255,255,255,0.6);font-size:13px;}
+.hud-time{color:rgba(255,200,100,0.7);font-size:12px;text-align:right;}
+
+/* ===== Affection Bar ===== */
+#affectionPanel{position:absolute;top:40px;left:0;right:0;z-index:5;display:none;padding:8px 12px;gap:6px;flex-direction:column;}
+#affectionPanel.show{display:flex;}
+.aff-row{display:flex;align-items:center;gap:8px;}
+.aff-name{color:rgba(255,255,255,0.6);font-size:11px;width:32px;text-align:right;}
+.aff-bar-wrap{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,0.08);overflow:hidden;}
+.aff-bar{height:100%;border-radius:4px;transition:width .8s ease;width:0%;}
+.aff-bar.c0{background:linear-gradient(90deg,#ff6b6b,#ee5a24);}
+.aff-bar.c1{background:linear-gradient(90deg,#ffd43b,#ffa94d);}
+.aff-bar.c2{background:linear-gradient(90deg,#4dabf7,#748ffc);}
+.aff-bar.c3{background:linear-gradient(90deg,#da77f2,#cc5de8);}
+
+/* ===== Menu/Overlay ===== */
+.overlay{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#1a1a2e,#16213e);padding:30px;transition:opacity .4s;}
+.overlay.hidden{display:none;opacity:0;}
+.overlay h1{color:#ffd700;font-size:38px;font-weight:bold;text-shadow:0 0 30px rgba(255,215,0,0.3);margin-bottom:2px;letter-spacing:4px;}
+.overlay .sub{color:rgba(255,255,255,0.4);font-size:14px;margin-bottom:6px;letter-spacing:6px;}
+.overlay .tagline{color:rgba(255,255,255,0.3);font-size:12px;margin-bottom:30px;}
+.overlay .btn{margin:5px;padding:14px 56px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#ccc;font-size:16px;cursor:pointer;text-align:center;min-width:200px;transition:all .2s;}
+.overlay .btn:active{background:rgba(255,215,0,0.1);border-color:rgba(255,215,0,0.3);transform:scale(.97);}
+.overlay .btn.primary{background:rgba(255,215,0,0.12);border-color:rgba(255,215,0,0.3);color:#ffd700;font-weight:bold;}
+
+/* ===== Ending ===== */
+#endingOverlay{position:absolute;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f0f1e,#1a1a3e);padding:30px;text-align:center;}
+#endingOverlay.show{display:flex;}
+#endingTitle{color:#ffd700;font-size:28px;font-weight:bold;margin-bottom:10px;text-shadow:0 0 40px rgba(255,215,0,0.3);}
+#endingChar{font-size:64px;margin-bottom:10px;}
+#endingText{color:#ccc;font-size:15px;line-height:1.8;max-width:320px;margin-bottom:20px;}
+#endingScore{color:rgba(255,255,255,0.3);font-size:12px;margin-bottom:10px;}
+
+/* ===== Animations ===== */
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:0}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ===== Heart particles ===== */
+#heartContainer{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden;}
+.heart{position:absolute;color:rgba(255,100,100,0.2);font-size:20px;animation:floatUp 4s linear forwards;}
+@keyframes floatUp{0%{transform:translateY(0) rotate(0deg) scale(0.5);opacity:0}20%{opacity:1}100%{transform:translateY(-400px) rotate(30deg) scale(1.2);opacity:0}}
+
+/* ===== Save Indicator ===== */
+#saveIndicator{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:100;color:#ffd700;font-size:14px;background:rgba(0,0,0,0.8);padding:12px 24px;border-radius:10px;border:1px solid rgba(255,215,0,0.3);opacity:0;transition:opacity .3s;pointer-events:none;}
+#saveIndicator.show{opacity:1;}
+
+/* ===== Settings/Reset in top bar ===== */
+#menuBtn{position:absolute;top:8px;right:12px;z-index:25;background:none;border:none;color:rgba(255,255,255,0.3);font-size:18px;cursor:pointer;display:none;pointer-events:auto;}
+#menuBtn.show{display:block;}
+#menuBtn:active{color:#ffd700;}
+
+/* ===== Quick Menu ===== */
+#quickMenu{position:absolute;top:4px;right:4px;z-index:22;display:none;gap:4px;}
+#quickMenu.show{display:flex;}
+#quickMenu button{background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.4);padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;}
+#quickMenu button:active{background:rgba(255,215,0,0.15);color:#ffd700;}
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <div id="bg"></div>
+  <div id="heartContainer"></div>
+  <div id="charSprite" class="hidden"></div>
+
+  <div id="topHud">
+    <span class="hud-day" id="dayDisplay">第 1 天</span>
+    <span class="hud-time" id="timeDisplay">🌅 早上</span>
+  </div>
+
+  <div id="affectionPanel">
+    <div class="aff-row"><span class="aff-name">小雅</span><div class="aff-bar-wrap"><div class="aff-bar c0" id="aff0" style="width:0%"></div></div></div>
+    <div class="aff-row"><span class="aff-name">雨晴</span><div class="aff-bar-wrap"><div class="aff-bar c1" id="aff1" style="width:0%"></div></div></div>
+    <div class="aff-row"><span class="aff-name">梓萱</span><div class="aff-bar-wrap"><div class="aff-bar c2" id="aff2" style="width:0%"></div></div></div>
+    <div class="aff-row"><span class="aff-name">梦琪</span><div class="aff-bar-wrap"><div class="aff-bar c3" id="aff3" style="width:0%"></div></div></div>
+  </div>
+
+  <div id="quickMenu">
+    <button id="qSave">💾存档</button>
+    <button id="qLoad">📂读档</button>
+    <button id="qReset">↺重来</button>
+  </div>
+
+  <div id="dialogBox">
+    <div id="speakerName">???</div>
+    <div id="dialogText">你好呀！</div>
+    <div id="continueHint">▼ 点击继续</div>
+  </div>
+
+  <div id="choiceArea"></div>
+</div>
+
+<div id="saveIndicator">💾 已存档</div>
+
+<!-- Menu Overlay -->
+<div class="overlay" id="menuOverlay">
+  <h1>心 动 校 园</h1>
+  <div class="sub">— 青春恋爱物语 —</div>
+  <div class="tagline">在那个夏天，我们的故事开始了...</div>
+  <div class="btn primary" id="startNew">开 始 新 游 戏</div>
+  <div class="btn" id="loadGame">继 续 游 戏</div>
+</div>
+
+<!-- Ending Overlay -->
+<div id="endingOverlay">
+  <div id="endingChar">🌸</div>
+  <div id="endingTitle">— 结局 —</div>
+  <div id="endingText"></div>
+  <div id="endingScore"></div>
+  <div class="btn primary" id="endingContinue">返回标题</div>
+</div>
+
+<script>
+// ================================================================
+//  GAME DATA
+// ================================================================
+
+var GIRLS={
+  xiaoya:{name:'林小雅',color:'#ff6b6b',icon:'🌸',emoji:'😊',
+    desc:'同桌的你，温柔爱笑，喜欢在图书馆看小说。'},
+  yuqing:{name:'苏雨晴',color:'#ffd43b',icon:'🌻',emoji:'😎',
+    desc:'学生会会长，文武双全，看似高冷其实很照顾人。'},
+  zixuan:{name:'陈梓萱',color:'#4dabf7',icon:'🌊',emoji:'😏',
+    desc:'隔壁班的文艺少女，美术社的主力，话不多但有想法。'},
+  mengqi:{name:'陆梦琪',color:'#da77f2',icon:'🌙',emoji:'🤔',
+    desc:'神秘的转校生，总是戴着耳机独来独往。'},
+};
+
+// ================================================================
+//  SCENE DATA
+// ================================================================
+
+var scenes={
+  // ========== DAY 1 ==========
+  day1_morning:{
+    speaker:'narrator',text:'新学期开始了。你走进教室，发现座位上已经坐了一个女孩。',
+    next:'day1_morning2',
+    bg:'linear-gradient(135deg,#667eea,#764ba2)',
+  },
+  day1_morning2:{
+    speaker:'林小雅',text:'啊，你好！你是新来的转学生吗？我叫林小雅，是你的同桌！',
+    next:'day1_morning3',
+    char:'xiaoya',emotion:'happy',
+    bg:'linear-gradient(135deg,#667eea,#764ba2)',
+  },
+  day1_morning3:{
+    speaker:'narrator',text:'她的笑容很温暖，让人忍不住想多聊几句。',
+    choices:[
+      {text:'"你好，以后请多关照！"',aff:{xiaoya:10},next:'day1_choice_a'},
+      {text:'（微微点头，有点紧张）',aff:{xiaoya:5},next:'day1_choice_b'},
+      {text:'"你也是这个班的吗？"',aff:{xiaoya:8},next:'day1_choice_c'},
+    ],
+    char:'xiaoya',emotion:'happy',
+  },
+  day1_choice_a:{
+    speaker:'林小雅',text:'嗯！以后就是同桌啦，有什么不懂的可以问我哦～',
+    next:'day1_afternoon',
+    char:'xiaoya',emotion:'smile',
+  },
+  day1_choice_b:{
+    speaker:'林小雅',text:'（笑）不用紧张啦，我又不吃人～',
+    next:'day1_afternoon',
+    char:'xiaoya',emotion:'smile',
+  },
+  day1_choice_c:{
+    speaker:'林小雅',text:'对啊，我是这个班的。你转到我们班来真巧呢！',
+    next:'day1_afternoon',
+    char:'xiaoya',emotion:'happy',
+  },
+
+  day1_afternoon:{
+    speaker:'narrator',text:'午休时间，你路过学生会办公室，看到门口贴着一张招募新人的海报。',
+    next:'day1_afternoon2',
+    bg:'linear-gradient(135deg,#f093fb,#f5576c)',
+  },
+  day1_afternoon2:{
+    speaker:'苏雨晴',text:'你是新生？有兴趣加入学生会吗？',
+    next:'day1_afternoon3',
+    char:'yuqing',emotion:'normal',
+  },
+  day1_afternoon3:{
+    speaker:'narrator',text:'眼前的女生气场很强，胸前别着学生会会长的徽章。',
+    choices:[
+      {text:'"有兴趣！我想加入学生会。"',aff:{yuqing:12},next:'day1_aft_a'},
+      {text:'"我考虑一下..."',aff:{yuqing:3},next:'day1_aft_b'},
+      {text:'"学生会是做什么的？"',aff:{yuqing:7},next:'day1_aft_c'},
+    ],
+    char:'yuqing',emotion:'normal',
+  },
+  day1_aft_a:{
+    speaker:'苏雨晴',text:'很好！有干劲的新人正是我们需要的。明天放学后到学生会办公室来报到。',
+    next:'day1_evening',
+    char:'yuqing',emotion:'smile',
+  },
+  day1_aft_b:{
+    speaker:'苏雨晴',text:'嗯，不着急。想好了随时可以来找我。',
+    next:'day1_evening',
+    char:'yuqing',emotion:'normal',
+  },
+  day1_aft_c:{
+    speaker:'苏雨晴',text:'学生会负责组织校园活动、维护学生权益...你来体验一下就知道了。',
+    next:'day1_evening',
+    char:'yuqing',emotion:'smile',
+  },
+
+  day1_evening:{
+    speaker:'narrator',text:'放学后，你经过美术室，透过窗户看到有人在画画。夕阳的光洒在她的侧脸上。',
+    next:'day1_evening2',
+    bg:'linear-gradient(135deg,#ffecd2,#fcb69f)',
+  },
+  day1_evening2:{
+    speaker:'陈梓萱',text:'...（专心画画，没有注意到你）',
+    next:'day1_evening3',
+    char:'zixuan',emotion:'normal',
+  },
+  day1_evening3:{
+    speaker:'narrator',text:'你犹豫了一下...',
+    choices:[
+      {text:'主动敲门打招呼',aff:{zixuan:10},next:'day1_eve_a'},
+      {text:'安静地站在后面看她画画',aff:{zixuan:8},next:'day1_eve_b'},
+      {text:'直接离开',aff:{},next:'day1_eve_c'},
+    ],
+    char:'zixuan',emotion:'normal',
+  },
+  day1_eve_a:{
+    speaker:'陈梓萱',text:'（抬起头）啊，不好意思，我没注意到有人。你是...新同学？',
+    next:'day1_night',
+    char:'zixuan',emotion:'smile',
+  },
+  day1_eve_b:{
+    speaker:'陈梓萱',text:'（画完一笔，回头）...你站了多久了？',
+    next:'day1_night',
+    char:'zixuan',emotion:'smile',
+  },
+  day1_eve_c:{
+    speaker:'narrator',text:'你默默走开了。也许下次有机会再认识吧。',
+    next:'day1_night',
+    char:'zixuan',
+    charHide:true,
+  },
+
+  day1_night:{
+    speaker:'narrator',text:'回家的路上，你在车站看到一个女生蹲在角落里，耳机线垂在地上。她好像在哭。',
+    next:'day1_night2',
+    bg:'linear-gradient(135deg,#0c0c3a,#2d1b69)',
+  },
+  day1_night2:{
+    speaker:'narrator',text:'你认出了她——是今天刚转来隔壁班的那个女生。',
+    choices:[
+      {text:'走过去问她怎么了',aff:{mengqi:12},next:'day1_night_a'},
+      {text:'默默递上一包纸巾',aff:{mengqi:10},next:'day1_night_b'},
+      {text:'当作没看到走开',aff:{mengqi:-3},next:'day1_night_c'},
+    ],
+  },
+  day1_night_a:{
+    speaker:'陆梦琪',text:'...（抬头）你是谁？',
+    next:'day1_night_a2',
+    char:'mengqi',emotion:'sad',
+  },
+  day1_night_a2:{
+    speaker:'陆梦琪',text:'...不用管我，我没事。只是...有点不习惯新环境。',
+    next:'day1_end',
+    char:'mengqi',emotion:'sad',
+  },
+  day1_night_b:{
+    speaker:'陆梦琪',text:'...（接过纸巾，轻声）谢谢。',
+    next:'day1_end',
+    char:'mengqi',emotion:'sad',
+  },
+  day1_night_c:{
+    speaker:'narrator',text:'你犹豫了一下，还是走开了。身后隐约传来啜泣声。',
+    next:'day1_end',
+  },
+
+  day1_end:{
+    speaker:'narrator',text:'开学第一天就这样结束了。你有预感，接下来的日子会很不平凡...',
+    next:'day2_morning',
+    timeChange:'🌅 早上',
+    dayChange:2,
+  },
+
+  // ========== DAY 2 ==========
+  day2_morning:{
+    speaker:'narrator',text:'第二天早上，你走进教室。小雅已经在座位上了，看到你笑着挥手。',
+    next:'day2_morning2',
+    bg:'linear-gradient(135deg,#667eea,#764ba2)',
+    day:2,
+  },
+  day2_morning2:{
+    speaker:'林小雅',text:'早啊！昨天忘记问你了——你有什么兴趣爱好吗？',
+    next:'day2_morning3',
+    char:'xiaoya',emotion:'happy',
+  },
+  day2_morning3:{
+    choices:[
+      {text:'"我喜欢看书。"',aff:{xiaoya:8,zixuan:3},next:'day2_choice_a'},
+      {text:'"我喜欢运动！"',aff:{xiaoya:5,yuqing:8},next:'day2_choice_b'},
+      {text:'"我喜欢打游戏..."',aff:{xiaoya:6,mengqi:5},next:'day2_choice_c'},
+    ],
+    speaker:'narrator',
+    char:'xiaoya',emotion:'happy',
+  },
+  day2_choice_a:{
+    speaker:'林小雅',text:'哇，我也超爱看书的！你读过东野圭吾吗？',
+    next:'day2_book',
+    char:'xiaoya',emotion:'happy',
+  },
+  day2_book:{
+    speaker:'narrator',text:'你们聊起了推理小说，越聊越投机。没想到和她的共同话题这么多。',
+    next:'day2_lunch',
+    char:'xiaoya',emotion:'smile',
+  },
+  day2_choice_b:{
+    speaker:'林小雅',text:'诶～看不出来呢！对了，我们学校和隔壁班下周有篮球赛哦！',
+    next:'day2_sports',
+    char:'xiaoya',emotion:'happy',
+  },
+  day2_sports:{
+    speaker:'narrator',text:'说到运动，你想起学生会会长苏雨晴好像是校女篮的主力。',
+    next:'day2_lunch',
+  },
+  day2_choice_c:{
+    speaker:'林小雅',text:'真的吗？我也玩！你玩什么游戏？',
+    next:'day2_game',
+    char:'xiaoya',emotion:'happy',
+  },
+  day2_game:{
+    speaker:'narrator',text:'没想到她也玩游戏，你们加了游戏好友。'
+      +'你注意到隔壁班的陆梦琪似乎在偷听你们的对话...',
+    next:'day2_lunch',
+  },
+
+  day2_lunch:{
+    speaker:'narrator',text:'午休时你在校园里闲逛，看到梓萱在樱花树下写生。',
+    next:'day2_lunch2',
+    bg:'linear-gradient(135deg,#a8edea,#fed6e3)',
+  },
+  day2_lunch2:{
+    speaker:'陈梓萱',text:'（抬头）又是你。要一起坐会儿吗？',
+    next:'day2_lunch3',
+    char:'zixuan',emotion:'smile',
+  },
+  day2_lunch3:{
+    choices:[
+      {text:'好呀，你在画什么？',aff:{zixuan:8},next:'day2_lunch_a'},
+      {text:'嗯（安静地坐下）',aff:{zixuan:6},next:'day2_lunch_b'},
+      {text:'不了，我还有事',aff:{zixuan:-5},next:'day2_afternoon'},
+    ],
+    char:'zixuan',emotion:'normal',
+  },
+  day2_lunch_a:{
+    speaker:'陈梓萱',text:'画的是这棵樱花树。我每年都会画一次，记录它四季的变化。',
+    next:'day2_lunch_d',
+    char:'zixuan',emotion:'smile',
+  },
+  day2_lunch_d:{
+    speaker:'narrator',text:'她说话的时候眼睛里闪着光。那种专注的神情让你不由得看入了神。',
+    next:'day2_afternoon',
+    char:'zixuan',emotion:'smile',
+  },
+  day2_lunch_b:{
+    speaker:'陈梓萱',text:'（笑了笑）你挺安静的，不错。',
+    next:'day2_afternoon',
+    char:'zixuan',emotion:'smile',
+  },
+
+  day2_afternoon:{
+    speaker:'narrator',text:'下午放学后，你路过天台，听到上面传来声音。',
+    next:'day2_afternoon2',
+    bg:'linear-gradient(135deg,#f093fb,#f5576c)',
+  },
+  day2_afternoon2:{
+    speaker:'苏雨晴',text:'哟，又见面了。上来吹吹风？',
+    next:'day2_afternoon3',
+    char:'yuqing',emotion:'smile',
+  },
+  day2_afternoon3:{
+    choices:[
+      {text:'好啊！（走上天台）',aff:{yuqing:8},next:'day2_aft_a'},
+      {text:'上面风大，小心感冒',aff:{yuqing:6},next:'day2_aft_b'},
+      {text:'我还有作业没写完...',aff:{yuqing:-3},next:'day2_aft_c'},
+    ],
+    char:'yuqing',emotion:'smile',
+  },
+  day2_aft_a:{
+    speaker:'苏雨晴',text:'这里视野很好吧？我心情不好的时候就会来这里。',
+    next:'day2_aft_d',
+    char:'yuqing',emotion:'smile',
+  },
+  day2_aft_d:{
+    speaker:'苏雨晴',text:'（转头看着你）...对了，学生会的事你考虑得怎么样了？',
+    next:'day2_aft_e',
+    char:'yuqing',emotion:'smile',
+  },
+  day2_aft_e:{
+    choices:[
+      {text:'"我加入！"',aff:{yuqing:10},next:'day2_join'},
+      {text:'"再给我点时间..."',aff:{yuqing:2},next:'day2_evening'},
+    ],
+    char:'yuqing',emotion:'smile',
+  },
+  day2_join:{
+    speaker:'苏雨晴',text:'太好了！欢迎加入学生会～明天中午来开会！',
+    next:'day2_evening',
+    char:'yuqing',emotion:'happy',
+  },
+  day2_aft_b:{
+    speaker:'苏雨晴',text:'（轻笑）你倒是会关心人。放心，我没那么脆弱。',
+    next:'day2_evening',
+    char:'yuqing',emotion:'smile',
+  },
+  day2_aft_c:{
+    speaker:'narrator',text:'苏雨晴耸了耸肩，没说什么。你总觉得她看你的眼神有点失望。',
+    next:'day2_evening',
+    char:'yuqing',emotion:'sad',
+  },
+
+  day2_evening:{
+    speaker:'narrator',text:'放学回家路上，你看到梦琪一个人站在河边，耳机挂在脖子上。',
+    next:'day2_evening2',
+    bg:'linear-gradient(135deg,#ffecd2,#fcb69f)',
+  },
+  day2_evening2:{
+    speaker:'narrator',text:'她似乎没有注意到你。',
+    choices:[
+      {text:'"昨天...你还好吗？"',aff:{mengqi:8},next:'day2_eve_a'},
+      {text:'（从她身边静静走过）',aff:{mengqi:3},next:'day2_eve_b'},
+      {text:'（拍她肩膀）在想什么呢？',aff:{mengqi:5},next:'day2_eve_c'},
+    ],
+  },
+  day2_eve_a:{
+    speaker:'陆梦琪',text:'...是你啊。昨天谢谢了。我已经没事了。',
+    next:'day2_eve_a2',
+    char:'mengqi',emotion:'smile',
+  },
+  day2_eve_a2:{
+    speaker:'陆梦琪',text:'只是刚转学有点不适应。你...是第一个主动跟我说话的人。',
+    next:'day2_end',
+    char:'mengqi',emotion:'smile',
+  },
+  day2_eve_b:{
+    speaker:'narrator',text:'你从她身边经过时，她似乎察觉到了什么，回头看了一眼。',
+    next:'day2_end',
+    char:'mengqi',emotion:'normal',
+  },
+  day2_eve_c:{
+    speaker:'陆梦琪',text:'（被吓了一跳）...是你啊。吓我一跳。',
+    next:'day2_end',
+    char:'mengqi',emotion:'smile',
+  },
+
+  day2_end:{
+    speaker:'narrator',text:'第二天的校园生活也结束了。闭上眼睛，今天的一幕幕在脑海中回放...',
+    next:'day3_morning',
+    timeChange:'🌅 早上',
+    dayChange:3,
+  },
+
+  // ========== DAY 3 ==========
+  day3_morning:{
+    speaker:'narrator',text:'新的一天开始了。今天周末，你决定怎么过？',
+    prevBg:'linear-gradient(135deg,#667eea,#764ba2)',
+    bg:'linear-gradient(135deg,#667eea,#764ba2)',
+    choices:[
+      {text:'去图书馆看书（说不定会遇到小雅）',aff:{xiaoya:8},next:'day3_library',flag:'library'},
+      {text:'去体育馆运动（说不定会遇到雨晴）',aff:{yuqing:8},next:'day3_gym',flag:'gym'},
+      {text:'去美术展逛逛（梓萱可能在那里）',aff:{zixuan:8},next:'day3_gallery',flag:'gallery'},
+      {text:'去商业街转转（也许会遇到梦琪）',aff:{mengqi:8},next:'day3_street',flag:'street'},
+    ],
+    bg:'linear-gradient(135deg,#a8edea,#fed6e3)',
+  },
+  day3_library:{
+    speaker:'narrator',text:'图书馆里安安静静的。你看到小雅坐在靠窗的位置，阳光洒在她的侧脸上。',
+    next:'day3_library2',
+  },
+  day3_library2:{
+    speaker:'林小雅',text:'（抬头）诶！你也来啦？好巧！',
+    next:'day3_library3',
+    char:'xiaoya',emotion:'happy',
+  },
+  day3_library3:{
+    speaker:'林小雅',text:'我在看这本推理小说，超级好看的！你要不要一起看？',
+    next:'day3_library4',
+    char:'xiaoya',emotion:'smile',
+  },
+  day3_library4:{
+    choices:[
+      {text:'好啊，我们一起看吧',aff:{xiaoya:10},next:'day3_lib_a'},
+      {text:'我看另一本，陪你',aff:{xiaoya:7},next:'day3_lib_b'},
+    ],
+    char:'xiaoya',emotion:'smile',
+  },
+  day3_lib_a:{
+    speaker:'林小雅',text:'（笑得很开心）太好了！来，给你一半～',
+    next:'day3_lib_end',
+    char:'xiaoya',emotion:'happy',
+  },
+  day3_lib_b:{
+    speaker:'林小雅',text:'嗯嗯！虽然有点可惜不能一起看同一本...但有你在旁边我就安心啦。',
+    next:'day3_lib_end',
+    char:'xiaoya',emotion:'smile',
+  },
+  day3_lib_end:{
+    speaker:'narrator',text:'你在图书馆度过了悠闲的下午。不知不觉中，你们之间的距离又近了一些。',
+    next:'day3_evening_all',
+    char:'xiaoya',emotion:'smile',
+  },
+
+  day3_gym:{
+    speaker:'narrator',text:'体育馆里传来篮球击地的声音。苏雨晴正在独自练习投篮。',
+    next:'day3_gym2',
+  },
+  day3_gym2:{
+    speaker:'苏雨晴',text:'（投进一个三分球）哟，你也会打篮球？',
+    next:'day3_gym3',
+    char:'yuqing',emotion:'smile',
+  },
+  day3_gym3:{
+    choices:[
+      {text:'会一点点...要一起打吗？',aff:{yuqing:10},next:'day3_gym_a'},
+      {text:'我主要来看你打的',aff:{yuqing:7},next:'day3_gym_b'},
+    ],
+    char:'yuqing',emotion:'smile',
+  },
+  day3_gym_a:{
+    speaker:'苏雨晴',text:'嘿，有胆量！来吧，我不放水哦～',
+    next:'day3_gym_end',
+    char:'yuqing',emotion:'happy',
+  },
+  day3_gym_b:{
+    speaker:'苏雨晴',text:'（笑）嘴还挺甜的。那你可看好了！',
+    next:'day3_gym_end',
+    char:'yuqing',emotion:'smile',
+  },
+  day3_gym_end:{
+    speaker:'narrator',text:'运动完出了一身汗，但心情特别好。雨晴说下次再一起打。',
+    next:'day3_evening_all',
+    char:'yuqing',emotion:'smile',
+  },
+
+  day3_gallery:{
+    speaker:'narrator',text:'市美术馆正在举办青年画家联展。你在展厅里看到了熟悉的身影。',
+    next:'day3_gallery2',
+  },
+  day3_gallery2:{
+    speaker:'陈梓萱',text:'...你也来看展？',
+    next:'day3_gallery3',
+    char:'zixuan',emotion:'smile',
+  },
+  day3_gallery3:{
+    choices:[
+      {text:'好巧！你对哪幅感兴趣？',aff:{zixuan:9},next:'day3_gal_a'},
+      {text:'我来接受艺术熏陶的',aff:{zixuan:6},next:'day3_gal_b'},
+    ],
+    char:'zixuan',emotion:'smile',
+  },
+  day3_gal_a:{
+    speaker:'陈梓萱',text:'那边那幅蓝色的...让我想起家乡的海。',
+    next:'day3_gal_end',
+    char:'zixuan',emotion:'smile',
+  },
+  day3_gal_b:{
+    speaker:'陈梓萱',text:'（轻笑）那正好，我可以当你的讲解员。',
+    next:'day3_gal_end',
+    char:'zixuan',emotion:'smile',
+  },
+  day3_gal_end:{
+    speaker:'narrator',text:'梓萱带你逛完了整个展览。她讲解作品时的专注让你看到了她不一样的一面。',
+    next:'day3_evening_all',
+    char:'zixuan',emotion:'smile',
+  },
+
+  day3_street:{
+    speaker:'narrator',text:'商业街上人来人往。你在一家唱片店门口看到了梦琪。',
+    next:'day3_street2',
+  },
+  day3_street2:{
+    speaker:'narrator',text:'她正戴着耳机挑选唱片，手指轻轻在货架上滑动。',
+    choices:[
+      {text:'"你也喜欢听歌？"',aff:{mengqi:8},next:'day3_str_a'},
+      {text:'（在旁边默默看唱片）',aff:{mengqi:5},next:'day3_str_b'},
+    ],
+  },
+  day3_str_a:{
+    speaker:'陆梦琪',text:'（转头）...嗯。音乐是我唯一的朋友。',
+    next:'day3_str_a2',
+    char:'mengqi',emotion:'smile',
+  },
+  day3_str_a2:{
+    speaker:'陆梦琪',text:'你喜欢什么风格的？',
+    next:'day3_str_end',
+    char:'mengqi',emotion:'smile',
+  },
+  day3_str_b:{
+    speaker:'陆梦琪',text:'（过了一会儿开口）...那张唱片，还不错。',
+    next:'day3_str_end',
+    char:'mengqi',emotion:'smile',
+  },
+  day3_str_end:{
+    speaker:'narrator',text:'你们并肩听了一会儿歌。虽然话不多，但感觉她对你放下了些戒备。',
+    next:'day3_evening_all',
+    char:'mengqi',emotion:'smile',
+  },
+
+  day3_evening_all:{
+    speaker:'narrator',text:'周末的一天结束了。回到家里，你躺在床上回想着今天发生的事。',
+    next:'day3_end',
+    bg:'linear-gradient(135deg,#0c0c3a,#2d1b69)',
+  },
+  day3_end:{
+    speaker:'narrator',text:'在这座校园里，你和四个女生的故事才刚刚开始...',
+    next:'day4_climax',
+    timeChange:'🌅 早上',
+    dayChange:4,
+  },
+
+  // ========== DAY 4 - CLIMAX ==========
+  day4_climax:{
+    speaker:'narrator',text:'文化节到了。校园里到处是忙碌的身影。',
+    next:'day4_1',
+    bg:'linear-gradient(135deg,#667eea,#764ba2)',
+    day:4,
+  },
+  day4_1:{
+    speaker:'narrator',text:'大家都在为下午的演出做准备。这时，你的手机震动了——',
+    next:'day4_pick',
+  },
+  day4_pick:{
+    speaker:'narrator',text:'四条消息同时弹了出来：',
+    choices:[
+      {text:'💬 小雅: "来班上帮我布置一下好不好嘛～"',next:'day4_xiaoya',check:{xiaoya:30}},
+      {text:'💬 雨晴: "学生会这边人手不够，来帮忙。"',next:'day4_yuqing',check:{yuqing:30}},
+      {text:'💬 梓萱: "...有空的话来看看我画的展板。"',next:'day4_zixuan',check:{zixuan:30}},
+      {text:'💬 梦琪: "......（发了一个定位）"',next:'day4_mengqi',check:{mengqi:30}},
+    ],
+  },
+  // Fallback if no one has enough affection
+  day4_pick_fallback:{
+    speaker:'narrator',text:'（看来和大家还不够熟...不过今天是个拉近距离的好机会！）',
+    choices:[
+      {text:'去找小雅帮忙',aff:{xiaoya:10},next:'day4_xiaoya'},
+      {text:'去学生会帮忙',aff:{yuqing:10},next:'day4_yuqing'},
+      {text:'去找梓萱',aff:{zixuan:10},next:'day4_zixuan'},
+      {text:'去找梦琪',aff:{mengqi:10},next:'day4_mengqi'},
+    ],
+  },
+
+  day4_xiaoya:{
+    speaker:'林小雅',text:'你来啦！快来快来，帮我挂一下这个横幅～',
+    next:'day4_xiaoya2',
+    char:'xiaoya',emotion:'happy',
+    bg:'linear-gradient(135deg,#ffecd2,#fcb69f)',
+  },
+  day4_xiaoya2:{
+    speaker:'narrator',text:'你们一起布置教室，有说有笑。小雅爬上梯子挂装饰时差点摔倒，你及时扶住了她。',
+    next:'day4_xiaoya3',
+    char:'xiaoya',emotion:'happy',
+  },
+  day4_xiaoya3:{
+    speaker:'林小雅',text:'（脸红）谢、谢谢你...',
+    next:'day4_xiaoya4',
+    char:'xiaoya',emotion:'blush',
+  },
+  day4_xiaoya4:{
+    speaker:'narrator',text:'那一刻，你们的距离很近。她低垂的眼睫在灯光下微微颤动。',
+    choices:[
+      {text:'"小心一点，我接着你。"',aff:{xiaoya:15},next:'day4_xiaoya_end'},
+      {text:'（默默收回手，假装镇定）',aff:{xiaoya:8},next:'day4_xiaoya_end'},
+    ],
+    char:'xiaoya',emotion:'blush',
+  },
+  day4_xiaoya_end:{
+    speaker:'林小雅',text:'...嗯。有你在，我很安心。',
+    next:'day4_festival',
+    char:'xiaoya',emotion:'smile',
+  },
+
+  day4_yuqing:{
+    speaker:'苏雨晴',text:'来得正好！帮我把这些道具搬到舞台后面去。',
+    next:'day4_yuqing2',
+    char:'yuqing',emotion:'normal',
+    bg:'linear-gradient(135deg,#f093fb,#f5576c)',
+  },
+  day4_yuqing2:{
+    speaker:'narrator',text:'你们忙了一上午，终于把所有准备工作做完了。雨晴擦了擦汗，递给你一瓶水。',
+    next:'day4_yuqing3',
+    char:'yuqing',emotion:'smile',
+  },
+  day4_yuqing3:{
+    speaker:'苏雨晴',text:'辛苦啦。没有你我今天真忙不过来。',
+    next:'day4_yuqing4',
+    char:'yuqing',emotion:'smile',
+  },
+  day4_yuqing4:{
+    choices:[
+      {text:'"能帮到你我很开心。"',aff:{yuqing:12},next:'day4_yuqing_end'},
+      {text:'"会长你才是真的辛苦。"',aff:{yuqing:8},next:'day4_yuqing_end'},
+    ],
+    char:'yuqing',emotion:'smile',
+  },
+  day4_yuqing_end:{
+    speaker:'苏雨晴',text:'（微微一笑）...以后也一直待在学生会吧，有你在挺好的。',
+    next:'day4_festival',
+    char:'yuqing',emotion:'smile',
+  },
+
+  day4_zixuan:{
+    speaker:'陈梓萱',text:'你来了。看，这是我为班级画的展板。',
+    next:'day4_zixuan2',
+    char:'zixuan',emotion:'smile',
+    bg:'linear-gradient(135deg,#a8edea,#fed6e3)',
+  },
+  day4_zixuan2:{
+    speaker:'narrator',text:'展板上画着星空下的校园，细节精致得让人移不开眼。',
+    next:'day4_zixuan3',
+    char:'zixuan',emotion:'smile',
+  },
+  day4_zixuan3:{
+    speaker:'陈梓萱',text:'...其实叫你来，是想让你第一个看到的。',
+    next:'day4_zixuan4',
+    char:'zixuan',emotion:'blush',
+  },
+  day4_zixuan4:{
+    choices:[
+      {text:'"画得太棒了...我很感动。"',aff:{zixuan:14},next:'day4_zixuan_end'},
+      {text:'"为什么想让我第一个看？"',aff:{zixuan:9},next:'day4_zixuan_end'},
+    ],
+    char:'zixuan',emotion:'blush',
+  },
+  day4_zixuan_end:{
+    speaker:'陈梓萱',text:'...因为你懂我画里的东西。（低头）这对我来说很重要。',
+    next:'day4_festival',
+    char:'zixuan',emotion:'smile',
+  },
+
+  day4_mengqi:{
+    speaker:'narrator',text:'你按着定位找到天台。梦琪坐在栏杆边，风吹着她的发梢。',
+    next:'day4_mengqi2',
+    char:'mengqi',emotion:'smile',
+    bg:'linear-gradient(135deg,#0c0c3a,#2d1b69)',
+  },
+  day4_mengqi2:{
+    speaker:'陆梦琪',text:'...你来了。我还以为你不会来。',
+    next:'day4_mengqi3',
+    char:'mengqi',emotion:'smile',
+  },
+  day4_mengqi3:{
+    speaker:'陆梦琪',text:'这个学校...我本来一个人都不认识的。但你一直在靠近我。',
+    next:'day4_mengqi4',
+    char:'mengqi',emotion:'smile',
+  },
+  day4_mengqi4:{
+    choices:[
+      {text:'"因为我想了解你。"',aff:{mengqi:15},next:'day4_mengqi_end'},
+      {text:'"怕你一个人太孤单。"',aff:{mengqi:10},next:'day4_mengqi_end'},
+    ],
+    char:'mengqi',emotion:'smile',
+  },
+  day4_mengqi_end:{
+    speaker:'陆梦琪',text:'...（摘下一边耳机，递给你）要一起听吗？',
+    next:'day4_festival',
+    char:'mengqi',emotion:'smile',
+  },
+
+  day4_festival:{
+    speaker:'narrator',text:'文化节的晚会开始了。烟花在夜空中绽放。',
+    next:'day4_festival2',
+    bg:'linear-gradient(135deg,#0c0c3a,#2d1b69)',
+  },
+  day4_festival2:{
+    speaker:'narrator',text:'你站在人群中，看着满天星光般的烟火，心里有一种说不出的温暖。',
+    next:'day4_final',
+  },
+  day4_final:{
+    speaker:'narrator',text:'这个夏天，在这个校园里，你和某个人的故事，才刚刚开始...',
+    next:'ending_check',
+  },
+
+  // ========== ENDING ==========
+  ending_check:{
+    speaker:'narrator',text:'— 第四天结束 —',
+    next:'ending_calc',
+    isEnding:true,
+  },
+};
+
+// ================================================================
+//  GAME ENGINE
+// ================================================================
+
+var gameData={
+  affection:{xiaoya:0,yuqing:0,zixuan:0,mengqi:0},
+  day:1,
+  time:'🌅 早上',
+  currentScene:'day1_morning',
+  flags:{},
+};
+
+var SAVE_KEY='galgame_save';
+
+function saveGame(){
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(gameData));}catch(e){}
+  var ind=document.getElementById('saveIndicator');
+  ind.className='show';
+  setTimeout(function(){ind.className='';},1000);
+}
+
+function loadGame(){
+  try{
+    var d=JSON.parse(localStorage.getItem(SAVE_KEY));
+    if(d){gameData=d;return true;}
+  }catch(e){}
+  return false;
+}
+
+function resetGame(){
+  gameData={
+    affection:{xiaoya:0,yuqing:0,zixuan:0,mengqi:0},
+    day:1,time:'🌅 早上',
+    currentScene:'day1_morning',
+    flags:{},
+  };
+}
+
+function setScene(sceneId){
+  gameData.currentScene=sceneId;
+}
+
+// ================================================================
+//  AFFECTION HELPERS
+// ================================================================
+
+function addAffection(target,amount){
+  if(target){
+    gameData.affection[target]=(gameData.affection[target]||0)+amount;
+  }
+}
+
+function getAffection(girl){
+  return gameData.affection[girl]||0;
+}
+
+function getTotalAffection(){
+  var t=0;
+  for(var k in gameData.affection)t+=gameData.affection[k];
+  return t;
+}
+
+// ================================================================
+//  UPDATE UI
+// ================================================================
+
+function updateAffectionBars(){
+  var order=['xiaoya','yuqing','zixuan','mengqi'];
+  for(var i=0;i<order.length;i++){
+    var val=Math.min(getAffection(order[i]),100);
+    document.getElementById('aff'+i).style.width=val+'%';
+  }
+}
+
+function updateHUD(){
+  document.getElementById('dayDisplay').textContent='第 '+gameData.day+' 天';
+  document.getElementById('timeDisplay').textContent=gameData.time;
+}
+
+// ================================================================
+//  CHARACTER SPRITES (Emoji-based for simplicity)
+// ================================================================
+
+var EMOTION_SPRITES={
+  xiaoya:{happy:'😊',smile:'😌',blush:'😳',sad:'😢'},
+  yuqing:{happy:'😄',smile:'😏',blush:'😊',sad:'😕',normal:'😐'},
+  zixuan:{smile:'😌',normal:'😐',blush:'😳',sad:'😢'},
+  mengqi:{smile:'😌',normal:'😐',sad:'😢',blush:'😳'},
+};
+
+var CHAR_COLORS={
+  xiaoya:'#ff6b6b',yuqing:'#ffd43b',zixuan:'#4dabf7',mengqi:'#da77f2',
+};
+
+function showChar(girlId,emotion){
+  var el=document.getElementById('charSprite');
+  if(!girlId){el.className='hidden';return;}
+  el.className='';
+  var emojis=EMOTION_SPRITES[girlId]||EMOTION_SPRITES.xiaoya;
+  var emoji=emojis[emotion]||'😊';
+  var girl=GIRLS[girlId];
+  el.textContent=emoji;
+  el.style.fontSize='100px';
+  el.style.color=CHAR_COLORS[girlId];
+  el.style.filter='drop-shadow(0 0 30px '+CHAR_COLORS[girlId]+'40)';
+  el.style.display='flex';
+  el.style.alignItems='center';
+  el.style.justifyContent='center';
+}
+
+// ================================================================
+//  DIALOGUE ENGINE
+// ================================================================
+
+var isTyping=false;
+var typingTimer=null;
+var currentSceneObj=null;
+var skipContinue=false;
+
+function showDialogue(sceneId){
+  var scene=scenes[sceneId];
+  if(!scene){console.error('Scene not found:',sceneId);return;}
+  currentSceneObj=scene;
+
+  // BG
+  if(scene.bg){
+    document.getElementById('bg').style.background=scene.bg;
+  }
+
+  // Character
+  if(scene.charHide){showChar(null);}
+  else if(scene.char){
+    showChar(scene.char,scene.emotion||'smile');
+  }
+
+  // Speaker
+  var speakerEl=document.getElementById('speakerName');
+  if(scene.speaker==='narrator'){
+    speakerEl.textContent='—— 旁白 ——';
+    speakerEl.className='narrator';
+  }else{
+    speakerEl.textContent=scene.speaker||'???';
+    speakerEl.className='';
+  }
+
+  // Text typing
+  var textEl=document.getElementById('dialogText');
+  var hintEl=document.getElementById('continueHint');
+  var choiceArea=document.getElementById('choiceArea');
+
+  choiceArea.className='';
+  choiceArea.innerHTML='';
+
+  if(isTyping&&typingTimer){clearInterval(typingTimer);isTyping=false;}
+
+  var fullText=scene.text||'...';
+
+  // Check for choices
+  if(scene.choices){
+    hintEl.textContent='';
+    textEl.textContent=fullText;
+    setTimeout(function(){showChoices(scene);},400);
+    return;
+  }
+
+  // Type text
+  isTyping=true;
+  textEl.innerHTML='';
+  hintEl.textContent='';
+
+  var idx=0;
+  // Handle continue flag - skip button if next scene is auto
+  skipContinue=!!scene.skipNext;
+
+  typingTimer=setInterval(function(){
+    if(idx<fullText.length){
+      var ch=fullText.charAt(idx);
+      textEl.innerHTML+=ch;
+      idx++;
+    }else{
+      clearInterval(typingTimer);
+      isTyping=false;
+      hintEl.textContent='▼ 点击继续';
+      if(scene.nextAfter){showDialogue(scene.nextAfter);}
+    }
+  },30);
+}
+
+function showChoices(scene){
+  var choiceArea=document.getElementById('choiceArea');
+  choiceArea.className='show';
+  choiceArea.innerHTML='';
+  document.getElementById('continueHint').textContent='';
+
+  var availableChoices=[];
+  for(var i=0;i<scene.choices.length;i++){
+    var c=scene.choices[i];
+    // Check if choice has requirement
+    if(c.check){
+      // Find the first girl with affection >= threshold
+      var meetsReq=false;
+      for(var girl in c.check){
+        if(getAffection(girl)>=c.check[girl])meetsReq=true;
+      }
+      if(!meetsReq)continue;
+    }
+    availableChoices.push(c);
+  }
+
+  // If no choices available, show fallback
+  if(availableChoices.length===0){
+    var fallbackId=sceneId+'_fallback';
+    if(scenes[fallbackId]){setTimeout(function(){setScene(fallbackId);showDialogue(fallbackId);},300);}
+    else{continueStory();}
+    return;
+  }
+
+  for(var i=0;i<availableChoices.length;i++){
+    var c=availableChoices[i];
+    var btn=document.createElement('div');
+    btn.className='choice-btn';
+    btn.textContent=c.text||'选项';
+    btn.style.animationDelay=(i*0.08)+'s';
+    btn.style.animation='fadeIn 0.3s ease forwards';
+    btn.style.opacity='0';
+    (function(choice){
+      btn.addEventListener('click',function(){
+        // Apply affection
+        if(choice.aff){
+          for(var k in choice.aff)addAffection(k,choice.aff[k]);
+          updateAffectionBars();
+        }
+        // Set flag
+        if(choice.flag)gameData.flags[choice.flag]=true;
+        // Hide choices
+        document.getElementById('choiceArea').className='';
+        document.getElementById('dialogBox').className='';
+        // Go to next scene
+        setScene(choice.next);
+        showDialogue(choice.next);
+      });
+    })(c);
+    choiceArea.appendChild(btn);
+  }
+}
+
+function continueStory(){
+  if(isTyping){
+    if(typingTimer){clearInterval(typingTimer);typingTimer=null;}
+    isTyping=false;
+    var scene=currentSceneObj;
+    if(scene){
+      document.getElementById('dialogText').innerHTML=scene.text||'...';
+      document.getElementById('continueHint').textContent='▼ 点击继续';
+    }
+    return;
+  }
+
+  var sceneId=gameData.currentScene;
+  var scene=scenes[sceneId];
+  if(!scene)return;
+
+  // Time change
+  if(scene.timeChange)gameData.time=scene.timeChange;
+  if(scene.dayChange)gameData.day=scene.dayChange;
+
+  // Next scene
+  var next=scene.next;
+  if(!next)return;
+
+  updateHUD();
+
+  // Check if ending
+  if(scene.isEnding){
+    calculateEnding();
+    return;
+  }
+
+  setScene(next);
+  showDialogue(next);
+}
+
+// ================================================================
+//  ENDING CALCULATION
+// ================================================================
+
+function calculateEnding(){
+  var aff=gameData.affection;
+  var maxAff=0,bestGirl=null;
+  for(var k in aff){if(aff[k]>maxAff){maxAff=aff[k];bestGirl=k;}}
+
+  var endingOverlay=document.getElementById('endingOverlay');
+  var endingTitle=document.getElementById('endingTitle');
+  var endingChar=document.getElementById('endingChar');
+  var endingText=document.getElementById('endingText');
+  var endingScore=document.getElementById('endingScore');
+
+  endingOverlay.className='show';
+
+  var endings={
+    xiaoya:{title:'— 同桌的你 —',char:'🌸',
+      text:'文化节之后，你和林小雅的关系变得更亲密了。\n你们依然坐在教室的最后一排，\n只是现在，课桌下偶尔会悄悄牵起手。\n\n那个夏天，教室窗外的蝉鸣声里，\n多了一份属于你们两个人的秘密。'},
+    yuqing:{title:'— 并肩而行 —',char:'🌻',
+      text:'苏雨晴在文化节后的学生会上，\n正式邀请你担任副会长。\n你们一起筹备活动、一起解决问题，\n在忙碌的日子里越来越默契。\n\n旁人看你们的目光里，\n都带着一丝心照不宣的笑意。'},
+    zixuan:{title:'— 画中之人 —',char:'🌊',
+      text:'梓萱为你画了一幅肖像，\n挂在美术室最显眼的位置。\n她说，你给了她新的灵感。\n\n你们常常一起看展、一起散步，\n她的话依然不多，\n但每一句都说到了你心里。'},
+    mengqi:{title:'— 两个人的频率 —',char:'🌙',
+      text:'从那天起，梦琪的另一只耳机\n好像永远为你留着。\n你们一起听歌、一起看日落，\n她开始对你露出别人看不到的笑容。\n\n转校生不再是一个人了。\n因为她遇到了你。'},
+  };
+
+  var defaultEnding={title:'— 未完待续 —',char:'📚',
+    text:'这个夏天还很长，\n你和她们的邂逅才刚刚开始。\n也许好感还不够深，\n但故事永远不会只停留在原地。\n\n下一次，你一定会更勇敢一些。'};
+
+  var end=endings[bestGirl]||defaultEnding;
+  if(maxAff<5)end=defaultEnding;
+
+  endingChar.textContent=end.char;
+  endingTitle.textContent=end.title;
+  endingText.textContent=end.text;
+  endingScore.textContent='好感度: '+maxAff+'  |  总好感: '+getTotalAffection();
+}
+
+// ================================================================
+//  START / RESET
+// ================================================================
+
+function startNewGame(){
+  resetGame();
+  document.getElementById('menuOverlay').className='overlay hidden';
+  document.getElementById('endingOverlay').className='';
+  document.getElementById('dialogBox').className='';
+  document.getElementById('topHud').className='show';
+  document.getElementById('affectionPanel').className='show';
+  document.getElementById('quickMenu').className='show';
+  document.getElementById('quickMenu').classList.add('show');
+  updateAffectionBars();
+  updateHUD();
+  showChar('xiaoya','happy');
+  showDialogue('day1_morning');
+}
+
+function returnToTitle(){
+  document.getElementById('endingOverlay').className='';
+  document.getElementById('dialogBox').className='hidden';
+  document.getElementById('topHud').className='';
+  document.getElementById('affectionPanel').className='';
+  document.getElementById('quickMenu').className='';
+  document.getElementById('menuOverlay').className='overlay';
+  showChar(null);
+}
+
+// ================================================================
+//  EVENT BINDING
+// ================================================================
+
+// Click dialog to continue
+document.getElementById('dialogBox').addEventListener('click',function(){
+  var choiceArea=document.getElementById('choiceArea');
+  if(choiceArea.className==='show')return;
+  continueStory();
+});
+
+// Menu buttons
+document.getElementById('startNew').addEventListener('click',startNewGame);
+document.getElementById('loadGame').addEventListener('click',function(){
+  if(loadGame()){
+    document.getElementById('menuOverlay').className='overlay hidden';
+    document.getElementById('dialogBox').className='';
+    document.getElementById('topHud').className='show';
+    document.getElementById('affectionPanel').className='show';
+    document.getElementById('quickMenu').className='show';
+    document.getElementById('quickMenu').classList.add('show');
+    updateAffectionBars();
+    updateHUD();
+    // Show the char for the current scene
+    var scene=scenes[gameData.currentScene];
+    if(scene&&scene.char)showChar(scene.char,scene.emotion||'smile');
+    showDialogue(gameData.currentScene);
+  }else{
+    alert('没有存档数据！');
+  }
+});
+document.getElementById('endingContinue').addEventListener('click',returnToTitle);
+
+// Quick menu
+document.getElementById('qSave').addEventListener('click',saveGame);
+document.getElementById('qLoad').addEventListener('click',function(){
+  if(confirm('读取存档将覆盖当前进度，确定吗？')){
+    if(loadGame()){
+      document.getElementById('dialogBox').className='';
+      updateAffectionBars();
+      updateHUD();
+      var scene=scenes[gameData.currentScene];
+      if(scene&&scene.char)showChar(scene.char,scene.emotion||'smile');
+      showDialogue(gameData.currentScene);
+    }else{
+      alert('没有存档数据！');
+    }
+  }
+});
+document.getElementById('qReset').addEventListener('click',function(){
+  if(confirm('确定要重新开始吗？')){
+    startNewGame();
+  }
+});
+
+// ================================================================
+//  HEART PARTICLES (ambient)
+// ================================================================
+
+function spawnHeart(){
+  var container=document.getElementById('heartContainer');
+  var heart=document.createElement('div');
+  heart.className='heart';
+  heart.textContent=['🌸','✨','💫','🌺'][Math.floor(Math.random()*4)];
+  heart.style.left=Math.random()*100+'%';
+  heart.style.animationDuration=(3+Math.random()*3)+'s';
+  heart.style.fontSize=(14+Math.random()*16)+'px';
+  heart.style.opacity=Math.random()*0.3+0.1;
+  container.appendChild(heart);
+  setTimeout(function(){heart.remove();},5000);
+}
+setInterval(spawnHeart,2000);
+
+// Keyboard support
+document.addEventListener('keydown',function(e){
+  if(e.key===' '||e.key==='Enter'){
+    e.preventDefault();
+    document.getElementById('dialogBox').click();
+  }
+});
+
+// Init
+resetGame();
+</script>
+</body>
+</html>
